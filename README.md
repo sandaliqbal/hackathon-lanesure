@@ -4,11 +4,12 @@ An evidence based assistant for LaneSure's claims desk. It reads policy and clai
 
 | | |
 |---|---|
-| API | `POST /ask` at https://16-4-139-84.sslip.io/ask |
-| Interactive API docs | https://16-4-139-84.sslip.io/docs |
-| Chat interface | `http://localhost:8000/chat` (also `/voice`) |
+| API | `POST /ask` at https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app/ask |
+| Interactive API docs | https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app/docs |
+| Chat interface | https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app/ |
+| Voice interface | https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app/voice |
 | Scenario score | 110 of 110 checked points, D9 voice UI is implemented |
-| Video / deployment | https://16-4-139-84.sslip.io/docs |
+| Video / deployment | https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app/docs |
 
 ## How it works
 
