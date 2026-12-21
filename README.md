@@ -9,7 +9,7 @@ An evidence based assistant for LaneSure's claims desk. It reads policy and clai
 | Chat interface | https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app/ |
 | Voice interface | https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app/voice |
 | Scenario score | 110 of 110 checked points, D9 voice UI is implemented |
-| Video / deployment | https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app/docs |
+| Video / deployment | https://hackathon-lanesure-crn5ssaut-fde-9f21.vercel.app |
 
 ## How it works
 
