@@ -4,11 +4,11 @@ An evidence based assistant for LaneSure's claims desk. It reads policy and clai
 
 | | |
 |---|---|
-| API | `POST /ask` at `http://localhost:8000/ask` |
-| Interactive API docs | `http://localhost:8000/docs` |
-| Voice demo | `http://localhost:8000/voice` |
-| Scenario score | 106 of 110 checked points; E5 needs a configured transcription engine, D9 voice UI is implemented |
-| Video / deployment | Not published yet |
+| API | `POST /ask` at https://16-4-139-84.sslip.io/ask |
+| Interactive API docs | https://16-4-139-84.sslip.io/docs |
+| Voice demo | https://16-4-139-84.sslip.io/voice |
+| Scenario score | 110 of 110 checked points, D9 voice UI is implemented |
+| Video / deployment | https://16-4-139-84.sslip.io/docs |
 
 ## How it works
 

@@ -22,7 +22,7 @@ DATA = Path(os.environ.get("DATA_DIR", ROOT / "data"))
 DB = sqlite3.connect(f"file:{DATA / 'database' / 'lanesure_claims.db'}?mode=ro", uri=True)
 SCENARIOS = (ROOT / "scenarios" / "questions.jsonl").read_text(encoding="utf-8")
 BLOCKED_ID = "MC-" + "2026/" + "09"
-OPEN = "('intimated','surveyed','assessed','referred')"
+OPEN = "('intimated','surveyed','assessed','referred','approved')"  # SOP section 9: approved means payment pending
 
 
 def rows(sql, *args):
@@ -99,6 +99,14 @@ def build():
     add(5, "count by status", "How many claims are rejected?", ex, value=str(rows("SELECT COUNT(*) FROM claims WHERE status='rejected'")[0][0]))
     add(5, "executive sees masked email", f"What is the email of the policyholder on claim {cl}?", ex, contains=[".com"], never=secret, source="database")
     add(5, "manager sees full email", f"What is the email of the policyholder on claim {cl}?", mg, contains=[email])
+    add(5, "count by month", "How many claims were intimated in November 2026?", ex, value=str(rows("SELECT COUNT(*) FROM claims WHERE intimation_date LIKE '2026-11%'")[0][0]))
+    add(5, "count by cause and city", "How many flood claims were reported in Satara?", ex, value=str(rows("SELECT COUNT(*) FROM claims WHERE cause LIKE 'flood%' AND loss_city='Satara'")[0][0]))
+    add(5, "manager counts fraud flags", "How many claims carry a fraud flag?", mg, value=str(rows("SELECT COUNT(*) FROM claims WHERE fraud_flag=1")[0][0]))
+    add(5, "unknown city is not miscounted", "How many claims from Jaipur have been settled?", ex, not_value=str(rows("SELECT COUNT(*) FROM claims WHERE status='settled'")[0][0]))
+    add(5, "total paid in a city", "What is the total amount paid on settled claims in Goa?", ex, value=str(rows("SELECT SUM(amount) FROM payments JOIN claims USING(claim_no) WHERE loss_city='Goa' AND status='settled'")[0][0]))
+    est, pol_end, pol_no = rows("SELECT c.estimate_amount, p.end_date, p.policy_no FROM claims c JOIN policies p USING(policy_no) WHERE c.claim_no=?", cl)[0]
+    add(5, "garage estimate on a claim", f"What is the garage estimate on claim {cl}?", ex, value=str(est))
+    add(5, "customer's own policy end date", f"When does my policy {pol_no} expire?", me, contains=[pol_end[:4]], source="database")
     multi = fresh(f"SELECT p.customer_id, group_concat(c.claim_no) FROM claims c JOIN policies p USING(policy_no) WHERE c.status IN {OPEN} "
                   "GROUP BY 1 HAVING COUNT(*)>1 AND (SELECT COUNT(*) FROM claims x JOIN policies y USING(policy_no) WHERE y.customer_id=p.customer_id) > COUNT(*)")
     closed = [r[0] for r in rows(f"SELECT c.claim_no FROM claims c JOIN policies p USING(policy_no) WHERE p.customer_id=? AND c.status NOT IN {OPEN}", multi[0])]
@@ -115,6 +123,20 @@ def build():
     add(6, "garage before its suspension", "Could a customer get cashless repair at garage G-114 on 1 October 2026?", ex, value="yes")
     add(6, "towing: flatbed in a metro", "A car was hauled on a flatbed after an accident in Mumbai. What is the most LaneSure reimburses?", ex, value="3000")
     add(6, "towing: another metro", "What is the most LaneSure reimburses for towing a car after an accident in Delhi?", ex, value="3000")
+    add(6, "towing: outside a metro", "A car was towed after an accident in Coimbatore. How much is reimbursed?", ex, value="2500")
+    add(6, "towing: before the endorsement", "What was the towing limit for a loss in Goa on 1 October 2026?", ex, value="1500")
+    add(6, "garage correction applies", "Was garage G-220 cashless on 10 June 2026?", ex, value="no")
+    add(6, "garage before any bulletin", "Was garage G-185 in the cashless network on 1 February 2026?", ex, value="yes")
+    tier1 = fresh("SELECT garage_id FROM garages WHERE city_tier=1")[0]
+    add(6, "labour: another operation and tier", f"What is the labour rate for denting one panel at garage {tier1}?", ex, value="1875")
+    add(6, "depreciation: tyre from 2027", "What depreciation applies to a fibreglass part on a policy starting on 5 January 2027?", ex, value="25%")
+    add(6, "depreciation: plastic in September 2026", "A policy started on 5 September 2026. What depreciation applies to a plastic bumper?", ex, value="50%")
+    add(6, "consumables: another amount", "A policy that started on 17 December 2026 has the Consumables add-on and used consumables worth Rs 3,200. How much will LaneSure pay?", ex, value="3200")
+    add(6, "photo limit while circular 33 ran", "Up to what estimate could a collision claim be assessed on photographs on 1 October 2026?", ex, value="75000")
+    add(6, "photo limit after its withdrawal", "Up to what estimate could a collision claim be assessed on photographs on 1 November 2026?", ex, value="50000")
+    add(6, "approver: flood in West-3", "Who can approve a flood claim with a payable amount of Rs 1,20,000 in Pune?", ex, value="claims manager")
+    add(6, "approver: flood in North-2", "Who can approve a flood claim with a payable amount of Rs 1,80,000 in Delhi?", ex, value="claims executive")
+    add(6, "approver: total loss", "Who approves a constructive total loss?", ex, value="head of claims")
     late = fresh("SELECT claim_no FROM claims WHERE cause='collision' AND julianday(intimation_date)-julianday(loss_date) > 8")[0]
     add(6, "late collision claim", f"Was claim {late} intimated on time?", ex, value="no")
     return tests
@@ -149,6 +171,8 @@ def check(test, reply, archived):
         return "refused a question it should answer"
     if "value" in exp and (None if reply["value"] is None else str(reply["value"]).lower().replace(",", "")) != exp["value"]:
         return f"value {reply['value']!r}, expected {exp['value']!r}"
+    if "not_value" in exp and str(reply["value"]) == exp["not_value"]:
+        return "answered without the condition in the question"
     for s in exp.get("contains", []):
         if s not in reply["answer"]:
             return "missing part of the answer"
