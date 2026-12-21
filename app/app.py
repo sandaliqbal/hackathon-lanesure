@@ -595,8 +595,10 @@ def health() -> dict[str, str]:
     return {"status": "ok", "database": "ok" if DB_FILE.exists() else "missing"}
 
 
+@app.get("/", response_class=HTMLResponse)
+@app.get("/chat", response_class=HTMLResponse)
 @app.get("/voice", response_class=HTMLResponse)
-def voice_demo() -> HTMLResponse:
+def chat_page() -> HTMLResponse:
     page = Path(__file__).with_name("voice.html")
     return HTMLResponse(page.read_text(encoding="utf-8"))
 
@@ -607,7 +609,7 @@ async def transcribe_voice(
     x_audio_filename: str = Header(default="voice.webm"),
     x_audio_language: str = Header(default="auto"),
 ) -> dict[str, Any]:
-    """Transcribe audio, auto-detecting Hindi, English, or code-switched speech by default."""
+    """Convert spoken Hindi, English, or Hinglish speech into English text."""
     from app.audio import MAX_INPUT_BYTES, TranscriptionUnavailable, transcribe_bytes
 
     language = x_audio_language.strip().lower()
@@ -629,7 +631,10 @@ async def transcribe_voice(
         raise HTTPException(status_code=413, detail=f"Audio exceeds the {MAX_INPUT_BYTES // (1024 * 1024)} MB limit")
     filename = Path(x_audio_filename).name[:120] or "voice.webm"
     try:
-        result = await run_in_threadpool(transcribe_bytes, body, filename, language_aliases[language])
+        result = await run_in_threadpool(
+            transcribe_bytes, body, filename, language_aliases[language],
+            translate_to_english=True,
+        )
     except TranscriptionUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:

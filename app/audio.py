@@ -63,24 +63,29 @@ def _make_audio_parts(source: Path, work: Path) -> list[tuple[Path, float]]:
     return [(path, index * 300.0) for index, path in enumerate(paths)]
 
 
-def _transcribe_groq(parts: list[tuple[Path, float]], language: str | None) -> tuple[list[dict[str, Any]], str]:
+def _transcribe_groq(parts: list[tuple[Path, float]], language: str | None,
+                     translate_to_english: bool = False) -> tuple[list[dict[str, Any]], str]:
     from groq import Groq
 
     client = Groq(api_key=os.environ["GROQ_API_KEY"], timeout=90, max_retries=2)
-    model = os.environ.get("WHISPER_MODEL", "whisper-large-v3")
+    model = (os.environ.get("WHISPER_TRANSLATION_MODEL", "whisper-large-v3") if translate_to_english
+             else os.environ.get("WHISPER_MODEL", "whisper-large-v3"))
     segments: list[dict[str, Any]] = []
     for path, offset in parts:
         with path.open("rb") as stream:
-            result = client.audio.transcriptions.create(
+            endpoint = client.audio.translations if translate_to_english else client.audio.transcriptions
+            language_arg = {} if translate_to_english or not language else {"language": language}
+            result = endpoint.create(
                 file=(path.name, stream.read()), model=model,
                 response_format="verbose_json", temperature=0.0,
-                **({"language": language} if language else {}),
+                **language_arg,
             )
         segments.extend(_segments_from_response(result, offset))
-    return segments, "groq:" + model
+    return segments, "groq-translation:" + model if translate_to_english else "groq:" + model
 
 
-def _transcribe_local(parts: list[tuple[Path, float]], language: str | None) -> tuple[list[dict[str, Any]], str]:
+def _transcribe_local(parts: list[tuple[Path, float]], language: str | None,
+                      translate_to_english: bool = False) -> tuple[list[dict[str, Any]], str]:
     global _local_model
     try:
         from faster_whisper import WhisperModel
@@ -94,24 +99,27 @@ def _transcribe_local(parts: list[tuple[Path, float]], language: str | None) -> 
     segments: list[dict[str, Any]] = []
     for path, offset in parts:
         rows, _info = _local_model.transcribe(str(path), beam_size=5, vad_filter=True,
-                                               language=language or None, condition_on_previous_text=False)
+                                               language=language or None, condition_on_previous_text=False,
+                                               task="translate" if translate_to_english else "transcribe")
         for seg in rows:
             text = seg.text.strip()
             if text:
                 segments.append({"start": round(float(seg.start) + offset, 1),
                                  "end": round(float(seg.end) + offset, 1), "text": text})
-    return segments, "faster-whisper"
+    return segments, "faster-whisper-translation" if translate_to_english else "faster-whisper"
 
 
 def transcribe_bytes(data: bytes, filename: str = "audio.wav", language: str | None = None,
-                     use_cache: bool = False) -> dict[str, Any]:
+                     use_cache: bool = False, translate_to_english: bool = False) -> dict[str, Any]:
     if not data:
         raise ValueError("The audio upload is empty")
     if len(data) > MAX_INPUT_BYTES:
         raise ValueError(f"Audio exceeds the {MAX_INPUT_BYTES // (1024 * 1024)} MB upload limit")
     cache_scope = "|".join((language or "auto", os.environ.get("TRANSCRIBE_PROVIDER", "auto"),
                             os.environ.get("WHISPER_MODEL", "whisper-large-v3"),
-                            os.environ.get("FASTER_WHISPER_MODEL", "small")))
+                            os.environ.get("WHISPER_TRANSLATION_MODEL", "whisper-large-v3"),
+                            os.environ.get("FASTER_WHISPER_MODEL", "small"),
+                            "translate-en" if translate_to_english else "transcribe"))
     digest = hashlib.sha256(data + cache_scope.encode()).hexdigest()
     cache_file = CACHE_DIR / f"{digest}.json"
     if use_cache and cache_file.exists():
@@ -135,7 +143,7 @@ def transcribe_bytes(data: bytes, filename: str = "audio.wav", language: str | N
         parts = _make_audio_parts(source, work)
         if provider in {"auto", "groq"} and os.environ.get("GROQ_API_KEY"):
             try:
-                segments, engine = _transcribe_groq(parts, language)
+                segments, engine = _transcribe_groq(parts, language, translate_to_english)
                 provider = engine
             except Exception as exc:
                 errors.append("Groq " + type(exc).__name__)
@@ -145,7 +153,7 @@ def transcribe_bytes(data: bytes, filename: str = "audio.wav", language: str | N
             segments = []
         if not segments and provider in {"auto", "local"}:
             try:
-                segments, engine = _transcribe_local(parts, language)
+                segments, engine = _transcribe_local(parts, language, translate_to_english)
                 provider = engine
             except TranscriptionUnavailable:
                 if provider == "local":
@@ -159,7 +167,9 @@ def transcribe_bytes(data: bytes, filename: str = "audio.wav", language: str | N
     text = " ".join(s["text"] for s in segments).strip()
     if not text:
         raise TranscriptionUnavailable("No speech could be recognized in this audio")
-    result = {"text": text, "segments": segments, "language": language or "auto", "provider": provider}
+    result = {"text": text, "segments": segments,
+              "language": "en" if translate_to_english else (language or "auto"),
+              "provider": provider, "translated": translate_to_english}
     if use_cache:
         try:
             CACHE_DIR.mkdir(parents=True, exist_ok=True)

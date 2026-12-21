@@ -6,7 +6,7 @@ An evidence based assistant for LaneSure's claims desk. It reads policy and clai
 |---|---|
 | API | `POST /ask` at https://16-4-139-84.sslip.io/ask |
 | Interactive API docs | https://16-4-139-84.sslip.io/docs |
-| Voice demo | https://16-4-139-84.sslip.io/voice |
+| Chat interface | `http://localhost:8000/chat` (also `/voice`) |
 | Scenario score | 110 of 110 checked points, D9 voice UI is implemented |
 | Video / deployment | https://16-4-139-84.sslip.io/docs |
 
@@ -34,7 +34,7 @@ python -m pip install -r requirements-audio.txt  # optional local Whisper fallba
 python app/app.py
 ```
 
-The API can run without a model key. Add `GROQ_API_KEY` to `app/.env` for Whisper and vision OCR; alternatively install `requirements-audio.txt` for local Whisper. The `/voice` recorder auto-detects Hindi, English, and mixed Hindi-English speech; its language selector can force Hindi or English. Browser dictation fallback uses the selected single language. The page shows the editable transcript, sends the question to `/ask`, displays its citations, and speaks the answer using browser speech synthesis. Keys are ignored by Git.
+The API can run without a model key. Add `GROQ_API_KEY` to `app/.env` for Whisper and vision OCR; alternatively install `requirements-audio.txt` for local Whisper. The chat interface at `/chat` (also available at `/voice` and `/`) accepts typed questions or recorded speech. Spoken Hindi, English, and Hinglish are translated to English before sending; users can review and edit the result. Replies include citations and can be read aloud when enabled. Keys are ignored by Git.
 
 The index is built from `DATA_DIR` before the first request is served. Readings of scans, images and audio are cached in `ingest_cache/`, keyed by file hash, so only changed files are read again. Run `python app/ingest.py` to rebuild the index and refresh missing cache entries.
 
