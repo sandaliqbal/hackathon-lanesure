@@ -4,7 +4,6 @@ An evidence based assistant for LaneSure's claims desk. It reads policy and clai
 
 | | |
 |---|---|
-| API | `POST /ask` at https://hackathon-lanesure.vercel.app/ask |
 | Interactive API docs | https://hackathon-lanesure.vercel.app/docs |
 | Chat interface | https://hackathon-lanesure.vercel.app/ |
 | Voice interface | https://hackathon-lanesure.vercel.app/voice |
