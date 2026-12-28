@@ -10,6 +10,7 @@
     main{max-width:960px;margin:28px auto;padding:0 16px}.shell{min-height:calc(100vh - 56px);display:flex;flex-direction:column;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 8px 32px #1d3a2710}
     header{padding:22px 26px 16px;border-bottom:1px solid var(--line)}h1{font-size:clamp(1.45rem,4vw,1.9rem);line-height:1.15;margin:0 0 5px}.subtitle{margin:0;color:var(--muted)}
     .settings{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:14px 26px;background:#fbfdfb;border-bottom:1px solid var(--line)}label{display:block;margin:0 0 5px;font-size:.84rem;font-weight:650;color:#35473d}
+    .samples{padding:13px 26px 15px;background:#fbfdfb;border-bottom:1px solid var(--line)}.samples-title{margin:0 0 8px;font-size:.84rem;font-weight:700;color:#35473d}.sample-list{display:flex;flex-wrap:wrap;gap:8px}.sample-pill{border:1px solid #cbded0;border-radius:999px;padding:7px 12px;background:#fff;color:#174d39;font-size:.86rem;font-weight:550;text-align:left}.sample-pill:hover{background:#eaf4ed;border-color:#a9cbb4}.sample-pill:focus-visible{outline:3px solid #86c7a4;outline-offset:2px}
     input,select,textarea{width:100%;border:1px solid #cbd8cf;border-radius:10px;padding:10px 11px;font:inherit;color:var(--ink);background:white}input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #86c7a4;outline-offset:2px}
     #messages{flex:1;min-height:300px;max-height:calc(100vh - 340px);overflow:auto;padding:22px 26px;display:flex;flex-direction:column;gap:14px}
     .welcome{margin:auto;max-width:560px;text-align:center;color:var(--muted);padding:28px 12px}.welcome strong{display:block;color:var(--ink);font-size:1.1rem;margin-bottom:5px}
@@ -18,7 +19,7 @@
     .composer{border-top:1px solid var(--line);padding:14px 26px 18px}.compose-row{display:flex;align-items:end;gap:9px}.compose-field{flex:1}textarea{min-height:52px;max-height:160px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
     button{border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:#fff;font:inherit;font-weight:700;cursor:pointer}button:hover{background:var(--green-dark)}button.secondary{background:#e6efe9;color:#174d39}button.secondary:hover{background:#d9e9df}button.recording{background:#a52e35}button:disabled{opacity:.55;cursor:wait}
     .read-aloud{display:flex;align-items:center;gap:7px;margin:0 4px 0 auto;font-size:.88rem;color:var(--muted)}.read-aloud input{width:auto;accent-color:var(--green)}#status{min-height:22px;margin-top:9px;color:var(--muted);font-size:.9rem}.hint{margin:4px 0 0;color:var(--muted);font-size:.82rem}
-    @media(max-width:680px){main{margin:0;padding:0}.shell{min-height:100vh;border:0;border-radius:0}.settings{grid-template-columns:1fr 1fr;padding:12px 16px}.settings .field:first-child{grid-column:1/-1}header{padding:20px 16px 14px}#messages{max-height:calc(100vh - 385px);padding:18px 14px}.message{max-width:92%}.composer{padding:12px 14px 16px}.compose-row{align-items:stretch}.actions{gap:7px}.actions button{flex:1}.read-aloud{margin:4px 0 0;width:100%}}
+    @media(max-width:680px){main{margin:0;padding:0}.shell{min-height:100vh;border:0;border-radius:0}.settings{grid-template-columns:1fr 1fr;padding:12px 16px}.settings .field:first-child{grid-column:1/-1}.samples{padding:12px 16px}.sample-pill{font-size:.82rem}header{padding:20px 16px 14px}#messages{max-height:calc(100vh - 385px);padding:18px 14px}.message{max-width:92%}.composer{padding:12px 14px 16px}.compose-row{align-items:stretch}.actions{gap:7px}.actions button{flex:1}.read-aloud{margin:4px 0 0;width:100%}}
   </style>
 </head>
 <body><main><section class="shell" aria-label="LaneSure chat">
@@ -30,6 +31,10 @@
     <div class="field"><label for="userId">User ID</label><input id="userId" value="ST-003" autocomplete="off"></div>
     <div class="field"><label for="role">Role</label><select id="role"><option value="claims_executive" selected>Claims Executive</option><option value="customer">Customer</option><option value="claims_manager">Claims Manager</option></select></div>
     <div class="field"><label for="language">Spoken language</label><select id="language"><option value="auto" selected>Auto: Hindi, English, or mixed</option><option value="hi">Hindi</option><option value="en">English</option></select></div>
+  </section>
+  <section class="samples" aria-label="Sample questions">
+    <p class="samples-title" id="samplesTitle">Sample questions for Claims Executive</p>
+    <div class="sample-list" id="sampleList"></div>
   </section>
   <section id="messages" aria-live="polite" aria-label="Conversation">
     <div class="welcome" id="welcome"><strong>How can I help with your claim?</strong>Type a question below, or use the microphone to speak in Hindi, English, or Hinglish.</div>
@@ -53,6 +58,49 @@
   const $ = id => document.getElementById(id);
   const messages = $('messages');
   const status = text => { $('status').textContent = text; };
+  const sampleQuestions = {
+    customer: [
+      'What is the status of my claim CL-26-0001184?',
+      'How soon after a loss must I report an own-damage claim?',
+      'Does Nil Depreciation remove depreciation on tyres?'
+    ],
+    claims_executive: [
+      'How many claims are currently waiting for a Claims Manager?',
+      'Work out the payable amount on claim CL-26-0004802 under the policy terms.',
+      'Who has the authority to approve the payable amount on claim CL-26-0002235?'
+    ],
+    claims_manager: [
+      'How many claims from Pune have been settled so far?',
+      'Summarise the surveyor’s remarks on claim CL-26-0001001.',
+      'What does the SIU investigation say about claim CL-26-0001001?'
+    ]
+  };
+  const roleLabels = {customer: 'Customer', claims_executive: 'Claims Executive', claims_manager: 'Claims Manager'};
+  const exampleIds = {customer: 'CU-11738', claims_executive: 'ST-003', claims_manager: 'ST-031'};
+  const demoIds = new Set(Object.values(exampleIds));
+  function renderSampleQuestions() {
+    const role = $('role').value;
+    $('samplesTitle').textContent = `Sample questions for ${roleLabels[role]}`;
+    const list = $('sampleList');
+    list.replaceChildren();
+    sampleQuestions[role].forEach(question => {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'sample-pill';
+      pill.textContent = question;
+      pill.setAttribute('aria-label', `Use sample question: ${question}`);
+      pill.addEventListener('click', () => {
+        $('question').value = question;
+        $('question').focus();
+      });
+      list.append(pill);
+    });
+  }
+  renderSampleQuestions();
+  $('role').addEventListener('change', () => {
+    if (demoIds.has($('userId').value.trim())) $('userId').value = exampleIds[$('role').value];
+    renderSampleQuestions();
+  });
   const conversationId = 'chat-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now());
   const supportsMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   let recorder = null, stream = null, audioParts = [], voiceLimit = null, busy = false;
